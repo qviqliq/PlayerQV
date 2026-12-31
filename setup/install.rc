@@ -1,0 +1,34 @@
+#include <windows.h>
+1 ICON "app.ico"
+#ifndef REMOVE_APP
+2 RCDATA "portal.jpg"
+#include "files.rc"
+#endif
+LANGUAGE LANG_RUSSIAN,SUBLANG_DEFAULT
+1 VERSIONINFO
+ FILEVERSION 0,3,0,0
+ PRODUCTVERSION 0,3,0,0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "041904B0"
+  BEGIN
+#ifdef REMOVE_APP
+   VALUE "FileDescription", "PlayerQV Uninstaller"
+   VALUE "OriginalFilename", "Uninstall.exe"
+#else
+   VALUE "FileDescription", "PlayerQV Setup"
+   VALUE "OriginalFilename", "PlayerQV-Setup-x64.exe"
+#endif
+   VALUE "FileVersion", "0.3.0"
+   VALUE "ProductName", "PlayerQV"
+   VALUE "ProductVersion", "0.3.0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x419, 1200
+ END
+END
