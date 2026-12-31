@@ -1,0 +1,13 @@
+Package {
+    name: "playerqv"
+    version: "0.3.0"
+    entry: "playerqv.main"
+    ffi: Ffi {
+        symbols: ["qv_*"]
+        windows: Link {
+            lib_dirs: ["vendor/lib"]
+            libs: ["platform","user32","gdi32","gdiplus","comdlg32","shell32","ole32","oleaut32","strmiids","uuid","dwmapi","comctl32","advapi32"]
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+        }
+    }
+}

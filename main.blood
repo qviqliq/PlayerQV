@@ -1,0 +1,344 @@
+namespace playerqv
+extern service Win {
+    fn init() -> i32 = "qv_init"
+    fn event() -> i32 = "qv_event"
+    fn get(key: i32) -> i32 = "qv_get"
+    fn call(key: i32, value: i32) -> i32 = "qv_call"
+    fn draw(id: i32, style: i32, x: i32, y: i32, w: i32, h: i32, glyph: i32, text: [u8]) = "qv_draw"
+}
+fn item(id: i32, style: i32, x: i32, y: i32, w: i32, h: i32, glyph: i32, text: str) needs { Win } {
+    Win.draw(id, style, x, y, w, h, glyph, std.bytes.of_str(text).view_of())
+}
+
+
+// UI state and playlist policy live here. The platform keeps opaque media handles.
+struct State {
+    panel: i32
+    scroll: i32
+    repeat_mode: i32
+    step: i32
+    resume: i32
+    autoplay: i32
+    mark: i32
+    end_mark: i32
+}
+fn clamp(n: i32, low: i32, high: i32) -> i32 {
+    if n < low { return low }
+    if n > high { return high }
+    n
+}
+fn next_index(index: i32, count: i32, mode: i32, auto: i32) -> i32 {
+    if count <= 0 { return -1 }
+    if mode == 1 { return index }
+    if auto == 0 { return -1 }
+    if index + 1 < count { return index + 1 }
+    if mode == 2 { return 0 }
+    -1
+}
+fn next_rate(rate: i32) -> i32 {
+    if rate >= 200 { return 50 }
+    rate + 25
+}
+fn yes(n: i32) -> str {
+    if n == 0 { return "Выкл" }
+    "Вкл"
+}
+fn op(cmd: i32, n: i32) needs { Win } {
+    let _result = Win.call(cmd, n)
+}
+fn button(id: i32, x: i32, y: i32, glyph: i32, active: i32) needs { Win } {
+    item(id, 1 + active, x, y, 38, 38, glyph, "")
+}
+fn option(id: i32, x: i32, y: i32, label: str, value: str) needs { Win } {
+    item(id, 11, x, y, 284, 40, 0, label)
+    item(0, 12, x + 146, y, 125, 40, 0, value)
+}
+fn drawer(s: State, x: i32, h: i32) needs { Win } {
+    let l = x + 18
+    item(0, 10, x, 56, 320, if Win.get(2) == 0 { h - 56 } else { h - 166 }, s.panel, "")
+    if s.panel == 1 {
+        let count = Win.get(9)
+        item(0, 7, l, 70, 151, 34, 0, "Очередь · $count")
+        button(62, x + 173, 69, 0xE74E, 0)
+        button(19, x + 218, 69, 0xE710, 0)
+        button(29, x + 263, 69, 0xE74D, 0)
+        if count == 0 {
+            item(0, 6, l, 132, 280, 32, 0, "Перетащи сюда файлы")
+        }
+        let row: i32 = 0
+        while row < (h - 236) / 41 && row + s.scroll < count {
+            let i = row + s.scroll
+            let active: i32 = if i == Win.get(10) { 1 } else { 0 }
+            item(1000 + i, 13 + active, l, 114 + row * 41, 249, 38, i, "")
+            button(11000 + i, x + 266, 114 + row * 41, 0xE711, 0)
+            row = row + 1
+        }
+        return
+    }
+    item(0, 7, l, 68, 232, 36, 0, "Настройки")
+    button(25, x + 264, 67, 0xE711, 0)
+    item(50, 15, l, 116, 67, 32, s.panel - 2, "Видео")
+    item(51, 15, l + 70, 116, 58, 32, s.panel - 3, "Звук")
+    item(52, 15, l + 131, 116, 96, 32, s.panel - 4, "Субтитры")
+    item(55, 15, l + 230, 116, 54, 32, s.panel - 5, "Ещё")
+    if s.panel == 2 {
+        let ar = Win.get(13)
+        let ratio = if ar == 0 { "Авто" } else if ar == 1 { "16 ∶ 9" } else if ar == 2 { "4 ∶ 3" } else { "Растянуть" }
+        option(30, l, 161, "Пропорции", ratio)
+        option(31, l, 205, "Шаг перемотки", "${s.step} с")
+        option(32, l, 249, "Запоминать место", yes(s.resume))
+        option(33, l, 293, "Автопереход", yes(s.autoplay))
+        option(34, l, 337, "Поверх окон", yes(Win.get(18)))
+        option(27, l, 381, "Сохранить кадр", "PNG")
+        option(47, l, 425, "Масштаб", "${Win.get(28)} %")
+    } else if s.panel == 3 {
+        item(35, 16, l, 161, 284, 44, 1, "")
+        option(36, l, 211, "Баланс", "${Win.get(14)}")
+        option(8, l, 255, "Без звука", yes(Win.get(7)))
+        option(11, l, 299, "Скорость", "${Win.get(8)} %")
+        let mode = Win.get(29)
+        let profile = if mode == 1 { "Бас" } else if mode == 2 { "Речь" } else if mode == 3 { "Верхи" } else { "Выкл" }
+        option(46, l, 343, "Эквалайзер", profile)
+        option(37, l, 387, "Сбросить звук", "↺")
+    } else if s.panel == 5 {
+        option(48, l, 161, "Сохранить GIF", "5 с")
+        option(49, l, 205, "Данные файла", "ⓘ")
+        option(56, l, 249, "Горячие клавиши", "?")
+        option(43, l, 293, "По умолчанию", "Windows ↗")
+        option(57, l, 337, "Декодер видео", "LAV ↗")
+        option(58, l, 381, "Декодер аудио", "LAV ↗")
+        option(59, l, 425, "Разделитель", "LAV ↗")
+    } else {
+        item(38, 16, l, 161, 284, 44, 2, "")
+        option(39, l, 211, "Загрузить файл", "SRT")
+        option(40, l, 255, "Внешние SRT", yes(Win.get(17)))
+        option(41, l, 299, "Размер SRT", "${Win.get(16)} px")
+        option(42, l, 343, "Позже на 0,25 с", "${Win.get(15)} мс")
+        option(44, l, 387, "Раньше на 0,25 с", "−")
+        option(45, l, 431, "Сброс сдвига", "0 мс")
+    }
+}
+fn paint(s: State) needs { Win } {
+    let w = Win.get(0)
+    let h = Win.get(1)
+    let body = if s.panel == 0 { w } else { w - 320 }
+    let loaded = Win.get(2)
+    op(80, s.panel)
+    if s.panel == 0 && Win.get(12) == 1 {
+        op(81, 0)
+        return
+    }
+    item(0, 3, 22, 8, 158, 40, 0, "PlayerQV")
+    if loaded == 0 {
+        let cx = w / 2
+        item(0, 26, cx - 184, 8, 368, 41, 0, "")
+        item(64, 24, cx - 180, 12, 103, 33, 0xE768, "Плеер")
+        item(14, 24, cx - 73, 12, 116, 33, 0xE90B, "Очередь")
+        item(15, 24, cx + 47, 12, 133, 33, 0xE713, "Настройки")
+        button(56, w - 192, 9, 0xE897, 0)
+    } else {
+        item(0, 17, 184, 9, w - 514, 38, 0, "")
+        button(1, w - 308, 9, 0xE710, 0)
+        button(14, w - 261, 9, 0xE90B, if s.panel == 1 { 1 } else { 0 })
+        button(15, w - 214, 9, 0xE713, if s.panel > 1 { 1 } else { 0 })
+    }
+    button(16, w - 135, 9, 0xE921, 0)
+    button(17, w - 91, 9, 0xE922, 0)
+    button(18, w - 47, 9, 0xE8BB, 0)
+    if loaded == 0 {
+        let x = body / 2
+        let y = h - 119
+        item(0, 23, x - 228, y - 8, 456, 68, 0, "")
+        item(1, 5, x - 220, y, 184, 52, 0xE8E5, "Открыть файл")
+        item(63, 8, x - 28, y, 116, 52, 0xE8B7, "Папка")
+        item(2, 8, x + 92, y, 125, 52, 0xE71B, "Ссылка")
+        item(0, 6, 0, h - 50, body, 26, 0, "Или перетащи видео и музыку в окно")
+    } else if Win.get(19) == 0 {
+        item(0, 18, 28, h - 169, body - 56, 43, 0, "")
+    }
+    if s.panel != 0 { drawer(s, body, h) }
+    if loaded == 0 {
+        op(81, -1)
+        return
+    }
+    item(20, 20, 24, h - 114, w - 48, 24, s.mark, "")
+    let y = h - 65
+    let c = w / 2
+    item(0, 21, 25, y, 174, 38, 0, "")
+    let gap = if w < 970 { 37 } else { 48 }
+    item(65, 25, c - gap * 4 - 64, y + 2, 60, 34, 0, "")
+    button(12, c - gap * 3 - 22, y, 0xE8EE, s.repeat_mode)
+    button(4, c - gap * 2 - 25, y, 0xE892, 0)
+    button(6, c - gap - 28, y, 0xE72B, 0)
+    item(3, 9, c - 27, y - 8, 54, 54, if Win.get(3) == 1 { 0xE769 } else { 0xE768 }, "")
+    button(7, c + gap - 10, y, 0xE72A, 0)
+    button(5, c + gap * 2 - 13, y, 0xE893, 0)
+    button(28, c + gap * 3 - 16, y, 0xE8AB, if s.mark >= 0 { 1 } else { 0 })
+    button(8, w - 220, y, if Win.get(7) == 1 || Win.get(6) == 0 { 0xE74F } else { 0xE995 }, 0)
+    item(21, 22, w - 175, y, 86, 38, 0, "")
+    button(13, w - 59, y, if Win.get(11) == 1 { 0xE73F } else { 0xE740 }, 0)
+    op(81, s.end_mark)
+}
+
+fn open_at(mut s: State, index: i32) needs { Win } {
+    s.mark = -1
+    s.end_mark = -1
+    op(60, index)
+    if s.resume == 1 {
+        let saved = Win.get(26)
+        if saved > 5000 && saved < Win.get(5) - 5000 { op(20, saved) }
+    }
+}
+fn handle(mut s: State, e: i32) needs { Win } {
+    let count = Win.get(9)
+    let i = Win.get(10)
+    let p = Win.get(4)
+    let duration = Win.get(5)
+    if e == 24 {
+        if s.end_mark >= 0 && p >= s.end_mark { op(20, s.mark) }
+    } else if e == 1 || e == 2 || e == 19 || (e == 3 && count == 0) {
+        let first = Win.call(if e == 3 { 1 } else { e }, 0)
+        if first >= 0 && (e != 19 || i < 0) { open_at(mut s, first) }
+    } else if e == 63 {
+        let start = Win.call(63, 0)
+        if start >= 0 { open_at(mut s, start) }
+    } else if e == 64 {
+        s.panel = 0
+    } else if e == 65 {
+        op(11, Win.get(30))
+    } else if e == 23 {
+        open_at(mut s, Win.get(27))
+    } else if e == 3 {
+        if Win.get(2) == 0 { open_at(mut s, clamp(i, 0, count - 1)) } else { op(3, 1 - Win.get(3)) }
+    } else if e == 22 {
+        let next = next_index(i, count, s.repeat_mode, s.autoplay)
+        if next == i && i >= 0 {
+            op(20, 0)
+            op(3, 1)
+        } else if next >= 0 {
+            open_at(mut s, next)
+        } else {
+            op(3, 0)
+            op(20, 0)
+        }
+    } else if e == 4 || e == 5 {
+        if count > 0 {
+            let delta: i32 = if e == 4 { -1 } else { 1 }
+            open_at(mut s, (i + delta + count) % count)
+        }
+    } else if e == 6 || e == 7 {
+        let delta = if e == 6 { -s.step } else { s.step }
+        if duration > 0 { op(20, clamp(p + delta * 1000, 0, duration - 1)) }
+    } else if e == 9 || e == 10 {
+        let delta: i32 = if e == 9 { 5 } else { -5 }
+        op(21, clamp(Win.get(6) + delta, 0, 100))
+    } else if e == 11 {
+        op(11, next_rate(Win.get(8)))
+    } else if e == 12 {
+        s.repeat_mode = (s.repeat_mode + 1) % 3
+        op(12, s.repeat_mode)
+    } else if e == 14 {
+        s.panel = if s.panel == 1 { 0 } else { 1 }
+        s.scroll = clamp(i, 0, count)
+    } else if e == 15 {
+        s.panel = if s.panel > 1 { 0 } else { 2 }
+    } else if e == 25 {
+        if s.panel != 0 { s.panel = 0 } else if Win.get(11) == 1 { op(13, 0) }
+    } else if e == 20 || e == 21 {
+        let scale = if e == 20 { duration } else { 100 }
+        op(e, ((Win.get(25).to_i64() * scale.to_i64()) / 10000).to_i32())
+    } else if e == 28 && duration > 0 {
+        if s.mark < 0 { s.mark = p } else if s.end_mark < 0 && p > s.mark + 250 {
+            s.end_mark = p
+            op(20, s.mark)
+        } else {
+            s.mark = -1
+            s.end_mark = -1
+        }
+        op(28, if s.end_mark >= 0 { 2 } else if s.mark >= 0 { 1 } else { 0 })
+    } else if e == 29 || e == 26 {
+        op(e, 0)
+        s.scroll = 0
+        s.mark = -1
+        s.end_mark = -1
+    } else if e == 30 {
+        op(30, (Win.get(13) + 1) % 4)
+    } else if e == 31 {
+        s.step = if s.step == 5 { 10 } else if s.step == 10 { 30 } else { 5 }
+        op(31, s.step)
+    } else if e == 32 {
+        s.resume = 1 - s.resume
+        op(32, s.resume)
+    } else if e == 33 {
+        s.autoplay = 1 - s.autoplay
+        op(33, s.autoplay)
+    } else if e == 36 {
+        let b = Win.get(14)
+        op(36, if b >= 50 { -50 } else { b + 10 })
+    } else if e == 41 {
+        let size = Win.get(16)
+        op(41, if size >= 40 { 18 } else { size + 2 })
+    } else if e == 42 || e == 44 || e == 45 {
+        let delta: i32 = if e == 42 { 250 } else { -250 }
+        op(42, if e == 45 { 0 } else { clamp(Win.get(15) + delta, -60000, 60000) })
+    } else if e == 55 {
+        s.panel = 5
+    } else if e == 46 {
+        op(46, (Win.get(29) + 1) % 4)
+    } else if e == 47 {
+        let zoom = Win.get(28)
+        op(47, if zoom >= 200 { 100 } else { zoom + 25 })
+    } else if e >= 50 && e <= 52 {
+        s.panel = e - 48
+    } else if e == 53 || e == 54 {
+        let delta: i32 = if e == 53 { -2 } else { 2 }
+        s.scroll = clamp(s.scroll + delta, 0, clamp(count - (Win.get(1) - 236) / 41, 0, count))
+    } else if e >= 11000 {
+        op(61, e - 11000)
+        if i == e - 11000 && count > 1 { open_at(mut s, clamp(i, 0, count - 2)) }
+        s.scroll = clamp(s.scroll, 0, clamp(count - 2, 0, count))
+    } else if e >= 1000 {
+        open_at(mut s, e - 1000)
+    } else if e > 0 {
+        op(e, 0)
+    }
+}
+fn run() needs { Win } {
+    let first = Win.init()
+    if first < 0 { return }
+    let state = State { panel: 0, scroll: 0, repeat_mode: 0, step: Win.get(22), resume: Win.get(20), autoplay: Win.get(24), mark: -1, end_mark: -1 }
+    if first > 0 { open_at(mut state, 0) }
+    paint(state)
+    while true {
+        let event = Win.event()
+        if event == -1 || event == 18 { break }
+        handle(mut state, event)
+        if event == 24 {
+            if Win.get(12) == 0 {
+                op(82, state.mark)
+                op(83, state.end_mark)
+            }
+        } else {
+            paint(state)
+        }
+    }
+    op(99, 0)
+}
+pub fn main() {
+    provide { Win } { run() }
+}
+test "end of queue, repeat and manual mode" {
+    assert next_index(1, 2, 0, 1) == -1
+    assert next_index(1, 2, 1, 1) == 1
+    assert next_index(1, 2, 2, 1) == 0
+    assert next_index(0, 2, 0, 0) == -1
+    assert next_index(0, 0, 2, 1) == -1
+    assert next_index(0, 2, 0, 1) == 1
+}
+test "bounded controls" {
+    assert clamp(-5, 0, 100) == 0
+    assert clamp(90, 0, 100) == 90
+    assert clamp(125, 0, 100) == 100
+    assert next_rate(200) == 50
+    assert next_rate(100) == 125
+}

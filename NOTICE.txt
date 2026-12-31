@@ -1,0 +1,28 @@
+PlayerQV 0.3.0 • Windows x64
+Персональная переносная сборка для этого компьютера.
+
+В комплекте лежат самостоятельные копии компонентов с данного компьютера.
+Модули в codecs не изменены. Они не зависят от наличия основной программы
+KMPlayer. Исполняемый файл KMPlayer и программа его установки не включены.
+
+• LAV Filters 0.77.2 — Nevcairiel и участники проекта.
+  https://github.com/Nevcairiel/LAVFilters
+  Сопутствующие библиотеки FFmpeg, libbluray и IntelQuickSyncDecoder.
+  https://ffmpeg.org/
+  https://www.videolan.org/developers/libbluray.html
+
+• VSFilter 0.0.0.16 — VobSub & TextSub filter, © 2002–2017 contributors.
+  https://sourceforge.net/projects/guliverkli/
+
+• ffmpeg.exe 4.0 — © 2000–2018 the FFmpeg developers.
+  Эта сборка FFmpeg сообщает GPL версии 3 или новее. Используется только при
+  экспорте GIF и в тестовом сценарии. Параметры сборки указаны в ffmpeg.txt.
+  https://ffmpeg.org/releases/
+
+• Microsoft Visual C++ runtime x64 — Microsoft Corporation.
+  Модули msvcp140.dll, vcruntime140.dll и vcruntime140_1.dll взяты из
+  Visual Studio Redist Microsoft.VC145.CRT.
+
+Тексты GPL и LGPL приложены к пакету. Исходники PlayerQV включены отдельно от
+сторонних двоичных компонентов. Ссылки на проекты не являются точными исходными
+архивами сторонних сборок. Этот персональный комплект не готовился для публикации.
