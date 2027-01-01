@@ -219,7 +219,7 @@ static void registerApp(){
     kb+=onlineKB;
 #endif
     registered=set(L"InstallLocation",home.wstring())&&set(L"UninstallString",quoted(home/L"Uninstall.exe"))&&
-        set(L"DisplayVersion",L"0.4.0")&&set(L"DisplayIcon",quoted(home/L"PlayerQV.exe")+L",0")&&
+        set(L"DisplayVersion",L"0.4.1")&&set(L"DisplayIcon",quoted(home/L"PlayerQV.exe")+L",0")&&
         num(L"NoModify",1)&&num(L"NoRepair",1)&&num(L"EstimatedSize",kb)&&set(L"DisplayName",title);
 }
 struct Replacement {fs::path dst,old;bool replaced=false,written=false;};

@@ -35,9 +35,9 @@ static void checkmark(Graphics& g,int x,int y){
     Pen p(white,2.3f);p.SetLineCap(LineCapRound,LineCapRound,DashCapRound);
     g.DrawLine(&p,x,y+5,x+4,y+9);g.DrawLine(&p,x+4,y+9,x+12,y);
 }
-static void control(Graphics& g,int id,int w,int h,bool pressed,bool focus,bool checked,const wchar_t* value){
+static void control(Graphics& g,int id,int w,int h,bool pressed,bool focus,bool checked,const wchar_t* value,bool hot=false){
     bool choice=id==10||id==11;
-    rect(g,0,0,w,h,back);
+    // The backing surface is already filled, including the rounded corners.
     if(choice){
         rect(g,1,2,w-2,h-4,checked?Color(255,26,35,60):Color(255,20,26,44),11);
         rect(g,15,15,21,21,checked?Color(255,91,102,244):Color(255,80,92,121),6);
@@ -51,8 +51,10 @@ static void control(Graphics& g,int id,int w,int h,bool pressed,bool focus,bool 
         }else rect(g,1,1,w-2,h-2,Color(255,31,39,60),12);
         text(g,value,0,0,w,h,16,white,true,true);
     }
-    if(pressed)rect(g,2,2,w-4,h-4,Color(40,0,0,0),10);
-    if(focus){GraphicsPath p;rounded(p,2,2,w-4,h-4,11);Pen outline(cyan,1.25f);g.DrawPath(&outline,&p);}
+    if(pressed||focus||hot){
+        Color tint=pressed?Color(45,0,0,0):focus?Color(55,148,216,255):Color(23,255,255,255);
+        rect(g,1,choice?2:1,w-2,h-(choice?4:2),tint,choice?11:12);
+    }
 }
 static void scene(Graphics& g){
     g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
@@ -64,7 +66,7 @@ static void scene(Graphics& g){
         fade.SetWrapMode(WrapModeTileFlipXY);g.FillRectangle(&fade,0,324,artWidth,ch-324);
     }
     text(g,L"PlayerQV",0,350,artWidth,53,34,white,true,true);
-    text(g,L"0.4.0    /    Windows x64",0,402,artWidth,26,14,pale,false,true);
+    text(g,L"0.4.1    /    Windows x64",0,402,artWidth,26,14,pale,false,true);
     const int x=326,w=417;
     text(g,busy?L"Установка PlayerQV":done?L"Всё готово":replacing?L"Обновление PlayerQV":L"Установка PlayerQV",x,28,w,48,29,white,true);
     if(!busy&&!done){
@@ -100,25 +102,110 @@ static void scene(Graphics& g){
         }
     }
 }
-static void buttonDraw(const DRAWITEMSTRUCT& s){
-    int w=s.CtlID<12?417:s.CtlID==12?203:130,h=s.CtlID<12?51:48;
-    wchar_t value[150]{};GetWindowTextW(s.hwndItem,value,150);
-    Bitmap b(px(w),px(h),PixelFormat32bppPARGB);
+// Copy a fully opaque image to the actual client rectangle in one operation.
+// At fractional DPI a scaled background rectangle can leave a one-pixel seam.
+static bool keyboardFocus=false;
+static HWND hotButton=nullptr;
+static void drawButton(HWND button,HDC dest,bool pressed){
+    const int id=GetDlgCtrlID(button);
+    RECT r{};GetClientRect(button,&r);
+    const int w=r.right,h=r.bottom;
+    if(!dest||w<=0||h<=0)return;
+    int logicalW=id<12?417:id==12?203:130,logicalH=id<12?51:48;
+    wchar_t value[150]{};GetWindowTextW(button,value,150);
+    vector<DWORD> pixels(w*h,back.GetValue());
     {
-        Graphics g(&b);g.ScaleTransform(scale,scale);g.SetSmoothingMode(SmoothingModeAntiAlias);
+        Bitmap b(w,h,4*w,PixelFormat32bppPARGB,(BYTE*)pixels.data());
+        Graphics g(&b);g.Clear(back);
+        g.ScaleTransform(float(w)/logicalW,float(h)/logicalH);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
         g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
-        control(g,s.CtlID,w,h,(s.itemState&ODS_SELECTED)!=0,(s.itemState&ODS_FOCUS)!=0,
-            s.CtlID<12&&flags[s.CtlID-10],value);
+        control(g,id,logicalW,logicalH,pressed,keyboardFocus&&GetFocus()==button,
+                id<12&&flags[id-10],value,hotButton==button);
     }
-    Graphics target(s.hDC);target.DrawImage(&b,0,0,px(w),px(h));
+    BITMAPINFO info{};auto& hdr=info.bmiHeader;
+    hdr.biSize=sizeof(hdr);hdr.biWidth=w;hdr.biHeight=-h;
+    hdr.biPlanes=1;hdr.biBitCount=32;hdr.biCompression=BI_RGB;
+    SetDIBitsToDevice(dest,0,0,w,h,0,0,0,h,pixels.data(),&info,DIB_RGB_COLORS);
+}
+static LRESULT CALLBACK buttonProc(HWND b,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR){
+    switch(msg){
+    case WM_ERASEBKGND:return 1;
+    case WM_NCPAINT:return 0;
+    case WM_PAINT:{
+        PAINTSTRUCT ps{};HDC dc=BeginPaint(b,&ps);
+        drawButton(b,dc,(SendMessageW(b,BM_GETSTATE,0,0)&BST_PUSHED)!=0);
+        EndPaint(b,&ps);return 0;}
+    case WM_PRINTCLIENT:
+        drawButton(b,(HDC)wp,(SendMessageW(b,BM_GETSTATE,0,0)&BST_PUSHED)!=0);return 0;
+    case WM_MOUSEMOVE:
+        if(hotButton!=b){
+            hotButton=b;TRACKMOUSEEVENT track{sizeof(track),TME_LEAVE,b,0};
+            TrackMouseEvent(&track);InvalidateRect(b,nullptr,FALSE);
+        }break;
+    case WM_MOUSELEAVE:
+        if(hotButton==b)hotButton=nullptr;
+        InvalidateRect(b,nullptr,FALSE);break;
+    case WM_LBUTTONDOWN:keyboardFocus=false;break;
+    case WM_NCDESTROY:RemoveWindowSubclass(b,buttonProc,id);break;
+    }
+    return DefSubclassProc(b,msg,wp,lp);
 }
 static void showButtons(){
+    keyboardFocus=false;hotButton=nullptr;
     ShowWindow(checks[0],!done&&!busy?SW_SHOWNA:SW_HIDE);ShowWindow(checks[1],!done&&!busy?SW_SHOWNA:SW_HIDE);
-    SetWindowTextW(primary,done?L"Запустить PlayerQV":replacing?L"Обновить":L"Установить");
-    SetWindowTextW(secondary,done?L"Закрыть":L"Отмена");
+    if(!busy){
+        SetWindowTextW(primary,done?L"Запустить PlayerQV":replacing?L"Обновить":L"Установить");
+        SetWindowTextW(secondary,done?L"Закрыть":L"Отмена");
+    }
     ShowWindow(primary,busy?SW_HIDE:SW_SHOWNA);ShowWindow(secondary,busy?SW_HIDE:SW_SHOWNA);
     if(!busy)SetFocus(primary);InvalidateRect(win,nullptr,FALSE);
 }
+#ifdef QV_TEST
+// Exercise the same window callbacks used by the visible wizard on a white test surface.
+static bool testButtons(){
+    for(int dpi:{96,120,144,192}){
+        int height=MulDiv(48,dpi,96),gap=MulDiv(15,dpi,96),left=MulDiv(130,dpi,96);
+        int width=left+gap+MulDiv(203,dpi,96);
+        HDC dc=CreateCompatibleDC(nullptr);
+        BITMAPINFO info{};auto& hdr=info.bmiHeader;
+        hdr.biSize=sizeof(hdr);hdr.biWidth=width;hdr.biHeight=-height;
+        hdr.biPlanes=1;hdr.biBitCount=32;hdr.biCompression=BI_RGB;
+        void* bits=nullptr;
+        auto dib=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);
+        if(!dib||!bits){DeleteDC(dc);return false;}
+        auto old=SelectObject(dc,dib);
+        bool ok=true;
+        PatBlt(dc,0,0,width,height,BLACKNESS);
+        for(HWND b:{secondary,primary}){
+            int x=b==secondary?0:left+gap,w=b==secondary?left:width-x;
+            SetWindowPos(b,nullptr,0,0,w,height,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+            SetViewportOrgEx(dc,x,0,nullptr);
+            for(int mode:{0,1,2,0}){
+                hotButton=mode==1?b:nullptr;
+                SendMessageW(b,BM_SETSTATE,mode==2,0);
+                PatBlt(dc,0,0,w,height,WHITENESS);
+                SendMessageW(b,WM_PRINTCLIENT,(WPARAM)dc,PRF_CLIENT);
+                if(GetPixel(dc,0,0)!=RGB(12,16,30)||GetPixel(dc,w-1,height-1)!=RGB(12,16,30))ok=false;
+                auto color=GetPixel(dc,w/2,8);
+                SendMessageW(b,WM_ERASEBKGND,(WPARAM)dc,0);
+                if(color==RGB(255,255,255)||GetPixel(dc,w/2,8)!=color)ok=false;
+            }
+        }
+        SetViewportOrgEx(dc,0,0,nullptr);
+        GdiFlush();
+        if(dpi==120){
+            for(int y=0;y<height;y++)for(int x=left;x<left+gap;x++)((DWORD*)bits)[y*width+x]=back.GetValue();
+            Bitmap img(width,height,width*4,PixelFormat32bppRGB,(BYTE*)bits);
+            CLSID png;CLSIDFromString(L"{557CF406-1A04-11D3-9A73-0000F81EF32E}",&png);
+            ok=ok&&img.Save(L"finish-buttons.png",&png)==Ok;
+        }
+        SelectObject(dc,old);DeleteObject(dib);DeleteDC(dc);
+        if(!ok)return false;
+    }
+    return true;
+}
+#endif
 static void begin(){
     if(busy)return;
     busy=true;percent=0;failure.clear();showButtons();
@@ -137,7 +224,10 @@ static LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         {Graphics g(&b);scene(g);}
         {Graphics g(d);g.DrawImage(&b,0,0,px(cw),px(ch));}
         EndPaint(h,&ps);return 0;}
-    case WM_DRAWITEM:buttonDraw(*(DRAWITEMSTRUCT*)lp);return TRUE;
+    case WM_CTLCOLORBTN:return (LRESULT)GetStockObject(NULL_BRUSH);
+    case WM_DRAWITEM:{
+        auto& item=*(DRAWITEMSTRUCT*)lp;
+        drawButton(item.hwndItem,item.hDC,(item.itemState&ODS_SELECTED)!=0);return TRUE;}
     case WM_COMMAND:
         if(busy)return 0;
         switch(LOWORD(wp)){
@@ -161,6 +251,7 @@ static LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         worker.join();busy=false;done=failure.empty();
         if(done)code=0;
 #ifdef QV_TEST
+        if(done){showButtons();if(!testButtons()){ofstream("wizard-error.txt")<<"Button repaint failed";code=3;}}
         if(!done){ofstream("wizard-error.txt")<<fs::path(failure).u8string();code=2;}
         PostMessageW(h,WM_CLOSE,0,0);
 #else
@@ -193,8 +284,10 @@ static int wizard(HINSTANCE app,LPWSTR args){
     need(win!=nullptr,L"Не удалось открыть установщик.");
     int dark=1;DwmSetWindowAttribute(win,20,&dark,sizeof(dark));
     auto make=[&](int id,int x,int y,int width,int height,const wchar_t* label){
-        return CreateWindowW(L"BUTTON",label,WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
+        HWND b=CreateWindowW(L"BUTTON",label,WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
             px(x),px(y),px(width),px(height),win,(HMENU)(INT_PTR)id,app,nullptr);
+        need(b&&SetWindowSubclass(b,buttonProc,id,0),L"Не удалось создать кнопку.");
+        return b;
     };
     checks[0]=make(10,326,173,417,51,L"На рабочем столе");
     checks[1]=make(11,326,230,417,51,L"В меню «Пуск»");
@@ -219,7 +312,7 @@ static int wizard(HINSTANCE app,LPWSTR args){
     while(GetMessageW(&m,nullptr,0,0)>0){
         if(m.message==WM_KEYDOWN&&!busy){
             if(m.wParam==VK_ESCAPE){PostMessageW(win,WM_CLOSE,0,0);continue;}
-            if(m.wParam==VK_TAB){SetFocus(GetNextDlgTabItem(win,GetFocus(),GetKeyState(VK_SHIFT)<0));continue;}
+            if(m.wParam==VK_TAB){keyboardFocus=true;SetFocus(GetNextDlgTabItem(win,GetFocus(),GetKeyState(VK_SHIFT)<0));continue;}
             if(m.wParam==VK_RETURN){auto target=GetFocus();SendMessageW(target&&IsChild(win,target)?target:primary,BM_CLICK,0,0);continue;}
         }
         TranslateMessage(&m);DispatchMessageW(&m);
