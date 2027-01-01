@@ -150,7 +150,7 @@ static LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(!done)begin();
             else{
                 if((INT_PTR)ShellExecuteW(h,L"open",(home/L"PlayerQV.exe").c_str(),nullptr,home.c_str(),SW_SHOWNORMAL)<=32){
-                    MessageBoxW(h,L"Не удалось запустить PlayerQV.",title,MB_ICONERROR);return 0;
+                    qvui::show(h,L"Ошибка запуска",L"Не удалось запустить PlayerQV.");return 0;
                 }
                 DestroyWindow(h);
             }return 0;
@@ -165,7 +165,7 @@ static LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         PostMessageW(h,WM_CLOSE,0,0);
 #else
         showButtons();
-        if(!done)MessageBoxW(h,failure.c_str(),L"Не удалось установить PlayerQV",MB_ICONERROR);
+        if(!done)qvui::show(h,L"Ошибка установки",failure);
 #endif
         return 0;
     case WM_CLOSE:if(!busy)DestroyWindow(h);return 0;

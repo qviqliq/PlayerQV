@@ -24,6 +24,7 @@ using namespace Microsoft::WRL;
 using namespace std;
 using namespace Gdiplus;
 namespace fs=std::filesystem;
+#include "../dialog.h"
 static const wchar_t* embedded[]={
 #include "names.h"
 L"Uninstall.exe"};
@@ -141,7 +142,7 @@ static int runRemoval(){
     need(!_wcsicmp(self.c_str(),(home/L"Uninstall.exe").c_str()),L"Запусти удаление из установленной папки PlayerQV.");
     checkFolders();need(managed(),L"Не найдена запись об установке PlayerQV.");
 #ifndef QV_TEST
-    if(MessageBoxW(nullptr,L"Удалить PlayerQV и его ярлыки?\n\nНастройки, медиафайлы и плейлисты сохранятся.",L"Удаление PlayerQV",MB_OKCANCEL|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDOK)return 0;
+    if(qvui::show(nullptr,L"Удаление PlayerQV",L"Удалить PlayerQV и его ярлыки?\n\nНастройки, медиафайлы и плейлисты сохранятся.",L"Удалить",MB_OKCANCEL|MB_DEFBUTTON2)!=IDOK)return 0;
 #endif
     checkIdle();
     for(auto rel:names)if(rel!=L"Uninstall.exe")deleteOwned(home/rel);
@@ -162,7 +163,7 @@ static int runRemoval(){
     DeleteFileW((home/infoFile).c_str());RemoveDirectoryW(home.c_str());
 #ifndef QV_TEST
     SHChangeNotify(SHCNE_ASSOCCHANGED,SHCNF_IDLIST,nullptr,nullptr);
-    MessageBoxW(nullptr,L"PlayerQV удалён.",L"Удаление PlayerQV",MB_OK|MB_ICONINFORMATION);
+    qvui::show(nullptr,L"Удаление завершено",L"PlayerQV удалён. Твои файлы, плейлисты и настройки сохранены.",L"Закрыть");
 #endif
     return 0;
 }
@@ -315,7 +316,7 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
 #ifdef QV_TEST
         ofstream("test-error.txt")<<fs::path(errorText()).u8string();
 #else
-        MessageBoxW(nullptr,errorText().c_str(),title,MB_ICONERROR);
+        qvui::show(nullptr,L"Не удалось завершить операцию",errorText());
 #endif
     }
     CoUninitialize();return rc;
