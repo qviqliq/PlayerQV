@@ -1,3 +1,4 @@
+#define _CRT_RAND_S
 #define UNICODE
 #define _UNICODE
 #define NOMINMAX
@@ -78,6 +79,25 @@ static void glyph(int code,int x,int y,int w,int h,int sz,Color c){
     label(wstring(1,wchar_t(code)),x,y,w,h,sz,c,1,2);
 }
 #include "skin.h"
+static int setting(const wchar_t*,int,int,int);
+static void save(const wchar_t*,int);
+static fs::path selectedArt;
+static void chooseWallpaper(){
+    const auto dir=fs::path(appFile).parent_path()/L"wallpapers";
+    const int last=setting(L"lastWallpaper",-1,-1,99);
+    vector<int> ids;
+    auto path=[&](int n){return dir/(to_wstring(100+n).substr(1)+L".jpg");};
+    for(int n=0;n<100;++n){
+        if(GetFileAttributesW(path(n).c_str())!=INVALID_FILE_ATTRIBUTES)ids.push_back(n);
+    }
+    if(ids.empty())return;
+    if(ids.size()>1)ids.erase(remove(ids.begin(),ids.end(),last),ids.end());
+    unsigned int random=0;
+    if(rand_s(&random))random=GetTickCount();
+    const int id=ids[random%ids.size()];
+    selectedArt=path(id);
+    save(L"lastWallpaper",id);
+}
 static void beginFrame(int which){
     panel=which;
     hits.clear();
@@ -96,13 +116,24 @@ static void beginFrame(int which){
             MoveWindow(screenWnd,0,sy,sw,sh,TRUE);player.size();
         }
     }else{
+        if(!artImg&&!selectedArt.empty()){
+            artImg.reset(Bitmap::FromFile(selectedArt.c_str()));
+            if(!artImg||artImg->GetLastStatus()!=Ok||!artImg->GetWidth()||!artImg->GetHeight()){
+                artImg.reset();selectedArt.clear();
+            }
+        }
         if(!artImg){LARGE_INTEGER z{};artStream->Seek(z,STREAM_SEEK_SET,nullptr);artImg.reset(Bitmap::FromStream(artStream.Get()));}
         bool idle=player.name.empty();
         float bh=idle?float(H):float(H-110);
         float iw=float(artImg->GetWidth()),ih=float(artImg->GetHeight());
         float k=bh/ih;
         dc->SetSmoothingMode(SmoothingModeNone);
-        if(w>iw*k){
+        if(!selectedArt.empty()){
+            k=max(k,w/iw);
+            dc->SetInterpolationMode(InterpolationModeHighQualityBilinear);
+            dc->DrawImage(artImg.get(),RectF(0.f,0.f,float(w),bh),(iw-w/k)*.5f,(ih-bh/k)*.5f,w/k,bh/k,UnitPixel);
+            dc->SetInterpolationMode(InterpolationModeBilinear);
+        }else if(w>iw*k){
             // Keep the portal circular on ultrawide displays.
             float core=iw*.42f,out=ceil(core*k);
             float l=ceil((w-out)*.5f),m=(iw-core)*.5f;
@@ -147,6 +178,7 @@ static int setting(const wchar_t* key,int fallback,int low,int high){
 static void save(const wchar_t* key,int n){
     if(!preview)WritePrivateProfileStringW(L"player",key,to_wstring(n).c_str(),config.c_str());
 }
+#include "updates.h"
 static wstring bookmark(){
     return L"pos_"+to_wstring(hash<wstring>{}(player.name));
 }
@@ -371,7 +403,9 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM wp,LPARAM lp){
             }else importPath(path);
         }
         DragFinish(drop);actions.push_back(int(files.size())>firstAdded?23:0);return 0;}
+    case updates::resultMessage:updates::complete(int(lp));return 0;
     case WM_TIMER:{
+        if(wp==2){updates::start(false);return 0;}
         pollGif();if(hidden)updateCaption();
         auto now=GetTickCount();
         if(bench&&now-lastMove>6500){actions.push_back(-1);return 0;}
@@ -413,6 +447,7 @@ API qv_init(){
     }LocalFree(argv);
     SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA,nullptr,0,dir);
     config=preview?L".\\preview.ini":wstring(dir)+L"\\PlayerQV.ini";
+    chooseWallpaper();
     volume=setting(L"volume",75,0,100);aspect=setting(L"aspect",0,0,3);
     captionSize=setting(L"size",24,18,40);balance=setting(L"balance",0,-50,50);
     HINSTANCE app=GetModuleHandle(nullptr);
@@ -432,6 +467,8 @@ API qv_init(){
     SetLayeredWindowAttributes(subtitleWnd,0,255,LWA_COLORKEY);
     if(!preview)ShowWindow(win,SW_SHOW);
     lastMove=GetTickCount();SetTimer(win,1,200,nullptr);
+    updates::enabled=setting(L"autoUpdates",1,0,1)!=0;
+    if(!preview){SetTimer(win,2,3600000,nullptr);updates::start(false);}
     return int(files.size());
 }
 API qv_event(){
@@ -497,6 +534,8 @@ API qv_get(int k){
     case 20:return setting(L"resume",1,0,1);case 22:return setting(L"step",5,5,30);
     case 24:return setting(L"auto",1,0,1);case 25:return slider;case 26:return setting(bookmark().c_str(),0,0,INT_MAX);
     case 27:return firstAdded;
+    case 31:return updates::enabled;case 32:return updates::busy;
+    case 33:return updates::latest>updates::current;
     case 30:return displayRate;case 28:return zoom;case 29:return tone.mode.load();
     }return 0;
 }
@@ -528,6 +567,8 @@ API qv_call(int k,int v){
     case 48:gifDialog();break;
     case 49:info();break;
     case 56:help();break;
+    case 67:updates::toggle();break;
+    case 68:if(updates::latest>updates::current)updates::open();else updates::start(true);break;
     case 57:case 58:case 59:showDecoder(k);break;
     case 37:tone.mode=0;balance=0;volume=75;muted=0;player.mix();player.speed(100);break;
     case 38:notify(player.sub?player.track(2,true):L"Нет встроенных субтитров");break;

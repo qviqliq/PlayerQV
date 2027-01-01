@@ -80,7 +80,7 @@ fn drawer(s: State, x: i32, h: i32) needs { Win } {
     item(50, 15, l, 116, 67, 32, s.panel - 2, "Видео")
     item(51, 15, l + 70, 116, 58, 32, s.panel - 3, "Звук")
     item(52, 15, l + 131, 116, 96, 32, s.panel - 4, "Субтитры")
-    item(55, 15, l + 230, 116, 54, 32, s.panel - 5, "Ещё")
+    item(55, 15, l + 230, 116, 54, 32, if s.panel >= 5 { 0 } else { 1 }, "Ещё")
     if s.panel == 2 {
         let ar = Win.get(13)
         let ratio = if ar == 0 { "Авто" } else if ar == 1 { "16 ∶ 9" } else if ar == 2 { "4 ∶ 3" } else { "Растянуть" }
@@ -101,13 +101,20 @@ fn drawer(s: State, x: i32, h: i32) needs { Win } {
         option(46, l, 343, "Эквалайзер", profile)
         option(37, l, 387, "Сбросить звук", "↺")
     } else if s.panel == 5 {
-        option(48, l, 161, "Сохранить GIF", "5 с")
-        option(49, l, 205, "Данные файла", "ⓘ")
+        let status = if Win.get(32) == 1 { "Проверяю…" } else if Win.get(33) == 1 { "Доступно ↗" } else { "Проверить сейчас" }
+        item(68, 11, l, 161, 284, 40, 0, "Обновления")
+        item(0, 12, l + 115, 161, 156, 40, 0, status)
+        option(67, l, 205, "Автопроверка", yes(Win.get(31)))
         option(56, l, 249, "Горячие клавиши", "?")
         option(43, l, 293, "По умолчанию", "Windows ↗")
-        option(57, l, 337, "Декодер видео", "LAV ↗")
-        option(58, l, 381, "Декодер аудио", "LAV ↗")
-        option(59, l, 425, "Разделитель", "LAV ↗")
+        option(66, l, 337, "Фильтры LAV", "Открыть ›")
+        option(48, l, 381, "Сохранить GIF", "5 с")
+        option(49, l, 425, "Данные файла", "ⓘ")
+    } else if s.panel == 6 {
+        option(55, l, 161, "‹ Назад", "Ещё")
+        option(57, l, 205, "Декодер видео", "LAV ↗")
+        option(58, l, 249, "Декодер аудио", "LAV ↗")
+        option(59, l, 293, "Разделитель", "LAV ↗")
     } else {
         item(38, 16, l, 161, 284, 44, 2, "")
         option(39, l, 211, "Загрузить файл", "SRT")
@@ -281,6 +288,8 @@ fn handle(mut s: State, e: i32) needs { Win } {
     } else if e == 42 || e == 44 || e == 45 {
         let delta: i32 = if e == 42 { 250 } else { -250 }
         op(42, if e == 45 { 0 } else { clamp(Win.get(15) + delta, -60000, 60000) })
+    } else if e == 66 {
+        s.panel = 6
     } else if e == 55 {
         s.panel = 5
     } else if e == 46 {

@@ -1,4 +1,4 @@
-# PlayerQV 0.3.0 · Windows x64
+# PlayerQV 0.4.0 · Windows x64
 
 PlayerQV — плеер для Windows с интерфейсом на русском языке. Управление воспроизведением и разметка написаны на Blood. Нативный модуль на C++ отвечает за Win32, DirectShow и отрисовку.
 
@@ -8,7 +8,13 @@ PlayerQV — плеер для Windows с интерфейсом на русск
 
 ## Установка
 
-Если у тебя уже есть `PlayerQV-Setup-x64.exe`, запусти его и выбери ярлыки на рабочем столе и в меню «Пуск». Плеер установится для текущего пользователя в `%LOCALAPPDATA%\Programs\PlayerQV`. Для удаления запусти `Uninstall.exe` в этой папке. Установщик не меняет ассоциации файлов.
+**[Скачать установщик Windows x64](https://github.com/qviqliq/PlayerQV/releases/latest/download/PlayerQV-Setup-x64.exe)** · [Описание релиза и SHA-256](https://github.com/qviqliq/PlayerQV/releases/latest)
+
+Установщик без цифровой подписи. Нужна актуальная Windows 10 или 11 x64 с tar.exe. Установщик скачивает с GitHub около 50 МБ и проверяет SHA-256 каждого архива. Используются LAV Filters 0.83, xy-VSFilter 3.2.0.810 и FFmpeg 9.1. Если оригинальные архивы из [setup/online.h](setup/online.h) уже лежат рядом с установщиком, загрузка не потребуется.
+
+При запуске плеер случайно выбирает один из 20 фонов без повтора предыдущего. Размер изображений увеличен до 3840 × 2160. В разделе **Настройки → Ещё** есть кнопка **Проверить сейчас** и переключатель **Автопроверка**. По умолчанию плеер проверяет GitHub Releases в фоне не чаще раза в сутки. Установщик новой версии запускает сам пользователь.
+
+Запусти `PlayerQV-Setup-x64.exe` и выбери ярлыки на рабочем столе и в меню «Пуск». Плеер установится для текущего пользователя в `%LOCALAPPDATA%\Programs\PlayerQV`. Для удаления запусти `Uninstall.exe` в этой папке. Установщик не меняет ассоциации файлов.
 
 ## Первый запуск переносной версии
 
@@ -99,10 +105,10 @@ cl /nologo /std:c++17 /EHsc /utf-8 /MD probe.cpp user32.lib gdiplus.lib strmiids
 
 ### Сборка установщика
 
-Открой PowerShell в среде x64 Native Tools. Подготовь каталог `out\payload` только с файлами для установки. В корне нужны PlayerQV.exe, PlayerQV.ico, три DLL среды выполнения и README.md. В codecs должно быть 14 файлов, в licenses — 5 файлов. Скрипт проверяет общее количество и упаковывает компоненты для автономной установки.
+Открой PowerShell в среде x64 Native Tools. Подготовь каталог `out\payload` только с файлами для установки. В корне нужны PlayerQV.exe, PlayerQV.ico, три DLL среды выполнения и README.md. Рядом положи NOTICE.txt и каталог wallpapers из проекта. Зависимости загружаются при установке.
 
 ```powershell
-.\setup\build.ps1 -Payload .\out\payload -BuildDir .\out\setup
+.\setup\build.ps1 -Online -Payload .\out\payload -BuildDir .\out\setup
 ```
 
 Готовый установщик — `out\setup\PlayerQV-Setup-x64.exe`. Версия с флагом `-Test` предназначена только для изолированных проверок.

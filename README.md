@@ -1,10 +1,20 @@
 # PlayerQV
 
-**Windows x64 · v0.3.0** · [Руководство на русском](README.ru.md)
+**Windows x64 · v0.4.0** · [Руководство на русском](README.ru.md)
 
 PlayerQV is a lightweight media player for Windows 10 and 11. Drop a video, an album, or a folder into the window to start playback. The controls appear when a file opens. The interface is currently in Russian.
 
+**[Download PlayerQV for Windows x64](https://github.com/qviqliq/PlayerQV/releases/latest/download/PlayerQV-Setup-x64.exe)** · [Release notes and SHA-256](https://github.com/qviqliq/PlayerQV/releases/latest)
+
+Run the unsigned installer and choose your Desktop and Start menu shortcuts. Setup downloads about 50 MB from GitHub for LAV Filters, xy-VSFilter and FFmpeg and checks each archive against its pinned SHA-256 digest. Use a current Windows 10 or 11 x64 installation with Windows tar.exe. Local playback works offline.
+
 ![PlayerQV home screen with file, folder and URL controls](docs/PlayerQV.png)
+
+## New in 0.4.0
+
+- PlayerQV picks one of 20 wallpapers at launch and skips the last one. The artwork is upscaled to 3840 × 2160. The player releases the decoded image while video is playing.
+- In **Настройки → Ещё**, use **Проверить сейчас** to check GitHub Releases or turn **Автопроверка** off. Background checks are enabled by default, at most once every 24 hours while the player runs. No media paths or playback history are sent. Only you can open the release page and run an update.
+- For future releases, publish a stable GitHub Release as Latest using a tag like `v0.4.1`. Keep the asset named `PlayerQV-Setup-x64.exe` and update the matching version in `updates.h` and the build metadata.
 
 ## Playback
 
@@ -40,23 +50,23 @@ Install Blood 0.0.28 with the matching std-store, LLVM with Clang and lld-link, 
 .\build.cmd
 ~~~
 
-The build writes `out\PlayerQV.exe`. Place the x64 Visual C++ runtime files `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` beside it. The local `out\codecs` folder must contain compatible LAV Filters and VSFilter with their dependencies. GIF export and the integration test also require `out\codecs\ffmpeg.exe`. KMPlayer is not required.
+The build writes `out\PlayerQV.exe`. Place the x64 Visual C++ runtime files `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` beside it. The local `out\codecs` folder must contain LAV Filters 0.83 x64 and xy-VSFilter 3.2.0.810 x64 with their dependencies. GIF export and the integration test also require `out\codecs\ffmpeg.exe`. Copy the `wallpapers` directory into `out` to enable background rotation. KMPlayer is not required.
 
 Run `.\test.ps1` to build the test executable, run the Blood tests and check playback and seeking against a generated two-track MKV. The script writes its results under `out`.
 
-### Build the offline installer
+### Build the web installer
 
-From a PowerShell session with the Visual Studio x64 Native Tools environment, prepare `out\payload` with the executable, PlayerQV.ico, the three runtime DLLs, README.md, 14 files under `codecs` and five under `licenses`. The packaging script expects 25 files in total.
+From a PowerShell session with the Visual Studio x64 Native Tools environment, prepare `out\payload` with the executable, PlayerQV.ico, the three runtime DLLs, README.md, NOTICE.txt and the wallpapers folder. Setup fetches the dependencies specified in [setup/online.h](setup/online.h). You can also place the three original archives next to the installer to use them offline. The same hash checks apply.
 
 ~~~powershell
-.\setup\build.ps1 -Payload .\out\payload -BuildDir .\out\setup
+.\setup\build.ps1 -Online -Payload .\out\payload -BuildDir .\out\setup
 ~~~
 
 The output is `out\setup\PlayerQV-Setup-x64.exe`. Setup installs for the current user under `%LOCALAPPDATA%\Programs\PlayerQV`. Desktop and Start menu shortcuts are independent options. Run `Uninstall.exe` from that folder to remove the application.
 
 ## Project layout
 
-[main.blood](main.blood) handles layout, input, playback state, settings and the queue. [platform.cpp](platform.cpp) connects Blood to Win32. [media.h](media.h), [audio.h](audio.h) and [tools.h](tools.h) handle DirectShow playback, audio processing, subtitles and export. The [setup](setup) directory contains the native installer.
+[main.blood](main.blood) handles layout, input, playback state, settings and the queue. [platform.cpp](platform.cpp) connects Blood to Win32. [media.h](media.h), [audio.h](audio.h) and [tools.h](tools.h) handle DirectShow playback, audio processing, subtitles and export. The [setup](setup) directory contains the native installer. [checks.cpp](checks.cpp) exercises release parsing, preferences, timing and wallpaper rotation.
 
 The seek and speed controls draw on interaction patterns documented in [Open UI](https://github.com/21ar/open-ui). The artwork and interface were created for PlayerQV.
 

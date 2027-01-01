@@ -28,9 +28,9 @@ static bool locateCodecs(){
     lav=(fs::path(path).parent_path()/L"codecs").wstring()+L"\\";
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32|LOAD_LIBRARY_SEARCH_APPLICATION_DIR|LOAD_LIBRARY_SEARCH_USER_DIRS);
     AddDllDirectory(lav.c_str());
-    for(auto name:{L"LAVSplitter.ax",L"LAVAudio.ax",L"LAVVideo.ax",L"avcodec-lav-59.dll",
-         L"avformat-lav-59.dll",L"avutil-lav-57.dll",L"avfilter-lav-8.dll",L"swresample-lav-4.dll",
-         L"swscale-lav-6.dll",L"libbluray.dll",L"LAVFilters.Dependencies.manifest"}){
+    for(auto name:{L"LAVSplitter.ax",L"LAVAudio.ax",L"LAVVideo.ax",L"avcodec-lav-63.dll",
+         L"avformat-lav-63.dll",L"avutil-lav-61.dll",L"avfilter-lav-12.dll",L"swresample-lav-7.dll",
+         L"swscale-lav-10.dll",L"libbluray.dll",L"LAVFilters.Dependencies.manifest"}){
         if(GetFileAttributesW((lav+name).c_str())==INVALID_FILE_ATTRIBUTES)return false;
     }
     return true;

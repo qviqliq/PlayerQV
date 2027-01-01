@@ -1,28 +1,27 @@
-PlayerQV 0.3.0 • Windows x64
-Персональная переносная сборка для этого компьютера.
+PlayerQV 0.4.0 | Windows x64
 
-В комплекте лежат самостоятельные копии компонентов с данного компьютера.
-Модули в codecs не изменены. Они не зависят от наличия основной программы
-KMPlayer. Исполняемый файл KMPlayer и программа его установки не включены.
+The public web installer includes PlayerQV, artwork, documentation and
+Microsoft Visual C++ x64 runtime components from Microsoft.VC145.CRT
+(msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll, Microsoft Corporation).
 
-• LAV Filters 0.77.2 — Nevcairiel и участники проекта.
-  https://github.com/Nevcairiel/LAVFilters
-  Сопутствующие библиотеки FFmpeg, libbluray и IntelQuickSyncDecoder.
-  https://ffmpeg.org/
-  https://www.videolan.org/developers/libbluray.html
+The following independent packages are retrieved from their upstream
+release pages at installation time. They are not embedded in this EXE.
+The installer verifies SHA-256 before extracting the selected files.
+License files are installed in the licenses folder.
 
-• VSFilter 0.0.0.16 — VobSub & TextSub filter, © 2002–2017 contributors.
-  https://sourceforge.net/projects/guliverkli/
+LAV Filters 0.83 x64 — Nevcairiel and contributors
+https://github.com/Nevcairiel/LAVFilters/releases/tag/0.83
+Includes FFmpeg libraries, libbluray and IntelQuickSyncDecoder.
+https://ffmpeg.org/
+https://www.videolan.org/developers/libbluray.html
 
-• ffmpeg.exe 4.0 — © 2000–2018 the FFmpeg developers.
-  Эта сборка FFmpeg сообщает GPL версии 3 или новее. Используется только при
-  экспорте GIF и в тестовом сценарии. Параметры сборки указаны в ffmpeg.txt.
-  https://ffmpeg.org/releases/
+xy-VSFilter 3.2.0.810 x64 — xy-VSFilter contributors and pinterf
+https://github.com/pinterf/xy-VSFilter/releases/tag/3.2.0.810
 
-• Microsoft Visual C++ runtime x64 — Microsoft Corporation.
-  Модули msvcp140.dll, vcruntime140.dll и vcruntime140_1.dll взяты из
-  Visual Studio Redist Microsoft.VC145.CRT.
+FFmpeg 9.1 Essentials — FFmpeg developers, Windows build by Gyan
+https://github.com/GyanD/codexffmpeg/releases/tag/9.1
+https://ffmpeg.org/releases/
+Used for GIF export and integration testing.
 
-Тексты GPL и LGPL приложены к пакету. Исходники PlayerQV включены отдельно от
-сторонних двоичных компонентов. Ссылки на проекты не являются точными исходными
-архивами сторонних сборок. Этот персональный комплект не готовился для публикации.
+The exact archive paths and hashes are in setup/online.h.
+PlayerQV does not install system-wide filters or require KMPlayer.
