@@ -178,6 +178,7 @@ static int setting(const wchar_t* key,int fallback,int low,int high){
 static void save(const wchar_t* key,int n){
     if(!preview)WritePrivateProfileStringW(L"player",key,to_wstring(n).c_str(),config.c_str());
 }
+#include "dialog.h"
 #include "updates.h"
 static wstring bookmark(){
     return L"pos_"+to_wstring(hash<wstring>{}(player.name));
@@ -215,7 +216,7 @@ static int pasteLink(){
     if((s.rfind(L"https://",0)&&s.rfind(L"http://",0))||s.size()>4096||s.find_first_of(L" \r\n\t\"")!=wstring::npos||files.size()>=9999){
         notify(L"Скопируй прямую HTTP(S)-ссылку и нажми ещё раз");return -1;
     }
-    if(MessageBoxW(win,(L"Открыть поток из буфера обмена?\n\n"+s.substr(0,240)).c_str(),L"PlayerQV",MB_OKCANCEL|MB_ICONQUESTION)!=IDOK)return -1;
+    if(qvui::show(win,L"Сетевой поток",L"Открыть ссылку из буфера обмена?\n\n"+s.substr(0,240),L"Открыть поток",MB_OKCANCEL)!=IDOK)return -1;
     files.push_back(s);return int(files.size())-1;
 }
 static void fullscreen(){
@@ -429,7 +430,7 @@ API qv_init(){
     LARGE_INTEGER z{};artStream->Seek(z,STREAM_SEEK_SET,nullptr);
     wchar_t dir[MAX_PATH]{};
     if(!locateCodecs()){
-        MessageBoxW(nullptr,L"Не найдены компоненты в папке codecs.\nРаспакуй весь архив PlayerQV в одну папку и запусти PlayerQV.exe.",L"PlayerQV",MB_ICONERROR);
+        qvui::show(nullptr,L"Не найдены кодеки",L"В папке codecs не хватает компонентов. Запусти установщик PlayerQV повторно, чтобы восстановить файлы.");
         artStream.Reset();GdiplusShutdown(token);CoUninitialize();return -1;
     }
     int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);

@@ -11,17 +11,17 @@ static void defaultApps(){
     wchar_t old[32768]{};DWORD length=sizeof(old);
     bool registered=RegGetValueW(HKEY_CURRENT_USER,(prog+L"\\shell\\open\\command").c_str(),nullptr,RRF_RT_REG_SZ,nullptr,old,&length)==ERROR_SUCCESS && old==command;
     if(registered){
-        int action=MessageBoxW(win,L"Да — выбрать форматы в параметрах Windows.\nНет — убрать регистрацию PlayerQV для этого пользователя.\nОтмена — ничего не менять.",L"PlayerQV · Приложения по умолчанию",MB_YESNOCANCEL|MB_ICONQUESTION);
+        int action=qvui::show(win,L"Приложение по умолчанию",L"PlayerQV уже есть в списке приложений Windows. Можно выбрать форматы или убрать плеер из списка.",L"Форматы",MB_YESNOCANCEL,L"Убрать из списка");
         if(action==IDCANCEL)return;
         if(action==IDNO){
-            if(MessageBoxW(win,L"Убрать PlayerQV из списка приложений по умолчанию? Файлы останутся на месте.",L"PlayerQV",MB_OKCANCEL|MB_ICONQUESTION)!=IDOK)return;
+            if(qvui::show(win,L"Убрать из списка",L"Убрать PlayerQV из списка приложений по умолчанию? Файлы останутся на месте.",L"Убрать",MB_OKCANCEL|MB_DEFBUTTON2)!=IDOK)return;
             auto a=RegDeleteKeyValueW(HKEY_CURRENT_USER,apps.c_str(),L"PlayerQV");
             auto b=RegDeleteTreeW(HKEY_CURRENT_USER,base.c_str());
             auto c=RegDeleteTreeW(HKEY_CURRENT_USER,prog.c_str());
             SHChangeNotify(SHCNE_ASSOCCHANGED,SHCNF_IDLIST,nullptr,nullptr);
             notify(a||b||c?L"Проверь регистрацию в параметрах Windows":L"Регистрация удалена");return;
         }
-    }else if(MessageBoxW(win,L"Добавить PlayerQV в список приложений Windows для текущего пользователя?\n\nСначала помести папку плеера в постоянное место. В следующем окне ты сам выберешь форматы.",L"PlayerQV",MB_OKCANCEL|MB_ICONQUESTION)!=IDOK)return;
+    }else if(qvui::show(win,L"Приложение по умолчанию",L"Добавить PlayerQV в список приложений Windows для текущего пользователя?\n\nСначала помести папку плеера в постоянное место. В следующем окне ты сам выберешь форматы.",L"Добавить",MB_OKCANCEL)!=IDOK)return;
     wstring iconPath=L"\""+appFile+L"\",0";
     bool ok=putSetting(prog,nullptr,L"Медиафайл PlayerQV")&&
         putSetting(prog+L"\\DefaultIcon",nullptr,iconPath)&&

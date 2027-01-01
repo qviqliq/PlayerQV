@@ -12,7 +12,8 @@ Run the unsigned installer and choose your Desktop and Start menu shortcuts. Set
 
 ## New in 0.4.0
 
-- PlayerQV picks one of 20 wallpapers at launch and skips the last one. The artwork is upscaled to 3840 × 2160. The player releases the decoded image while video is playing.
+- Press F1 to browse the redesigned [keyboard guide](docs/shortcuts.png). File details, update messages and [confirmation dialogs](docs/prompt.png) share the same dark theme.
+- PlayerQV picks one of [20 wallpapers](docs/wallpapers.jpg) at launch and skips the last one. The artwork is upscaled to 3840 × 2160. The player releases the decoded image while video is playing.
 - In **Настройки → Ещё**, use **Проверить сейчас** to check GitHub Releases or turn **Автопроверка** off. Background checks are enabled by default, at most once every 24 hours while the player runs. No media paths or playback history are sent. Only you can open the release page and run an update.
 - For future releases, publish a stable GitHub Release as Latest using a tag like `v0.4.1`. Keep the asset named `PlayerQV-Setup-x64.exe` and update the matching version in `updates.h` and the build metadata.
 

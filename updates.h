@@ -70,7 +70,7 @@ static void complete(int n){
         if(n>current){
             if(user){
                 auto msg=L"Доступна версия "+version(n)+L". Установлена "+version(current)+L".\n\nОткрыть страницу релиза на GitHub?";
-                if(MessageBoxW(win,msg.c_str(),L"PlayerQV · Обновления",MB_YESNO|MB_ICONINFORMATION)==IDYES)open();
+                if(qvui::show(win,L"Обновления",msg,L"Открыть GitHub",MB_YESNO)==IDYES)open();
             }else{
                 notify(L"Доступна версия "+version(n)+L" · Настройки → Ещё");
                 until=GetTickCount()+9000;

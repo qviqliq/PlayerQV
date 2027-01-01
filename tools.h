@@ -31,12 +31,9 @@ static void info(){
     if(player.hasAudio)s+=L"\nАудио    "+player.track(1,false)+L"\nLAV Audio";
     if(player.sub)s+=L"\nСубтитры    "+player.track(2,false);
     if(!caps.empty())s+=L"\nSRT    "+to_wstring(caps.size())+L" строк";
-    MessageBoxW(win,s.c_str(),L"PlayerQV · Данные файла",MB_OK);
+    qvui::show(win,L"Данные файла",s,L"Закрыть");
 }
-static void help(){
-    MessageBoxW(win,L"Ctrl+Shift+O     Папка\nCtrl+O     Открыть файл или плейлист\nCtrl+S     Сохранить очередь M3U8\nCtrl+V     Прямая ссылка из буфера\nПробел    Пауза или старт\n← / →      Перемотка\n↑ / ↓       Громкость\nM             Звук\nP / N        Предыдущий / следующий\nX              Скорость · потяни 1× для шага 5%\nR              Повтор\nB              Начало, конец и сброс A–B\nA              Аудиодорожка\nT              Встроенные субтитры\nL              Загрузить SRT\n[ / ]           Сдвиг SRT\nC / G        Кадр PNG / ролик GIF\nQ / S        Очередь / настройки\nF / Esc     Полный экран / выход",L"PlayerQV · Управление",MB_OK);
-}
-
+static void help(){qvui::show(win,L"Горячие клавиши",L"",L"Понятно",MB_OK,L"",true);}
 static bool properties(HWND owner,IBaseFilter* filter,bool display){
     if(!filter)return false;
     ComPtr<ISpecifyPropertyPages> pages;
@@ -54,6 +51,6 @@ static bool properties(HWND owner,IBaseFilter* filter,bool display){
 static void showDecoder(int cmd){
     auto f=cmd==57?player.vd:cmd==58?player.ad:player.source;
     if(!properties(win,f.Get(),false)){notify(L"Открой подходящий файл");return;}
-    if(MessageBoxW(win,L"Открыть системные свойства фильтра LAV?\nИзменения могут затронуть другие плееры. Некоторые параметры применяются при следующем открытии файла.",L"PlayerQV · Фильтры",MB_OKCANCEL|MB_ICONINFORMATION)!=IDOK)return;
+    if(qvui::show(win,L"Фильтры LAV",L"Открыть системные свойства фильтра LAV?\nИзменения могут затронуть другие плееры. Некоторые параметры применяются при следующем открытии файла.",L"Открыть",MB_OKCANCEL)!=IDOK)return;
     if(!properties(win,f.Get(),true))notify(L"Свойства недоступны");
 }
