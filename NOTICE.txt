@@ -1,4 +1,4 @@
-PlayerQV 0.4.0 | Windows x64
+PlayerQV 0.4.1 | Windows x64
 
 The public web installer includes PlayerQV, artwork, documentation and
 Microsoft Visual C++ x64 runtime components from Microsoft.VC145.CRT

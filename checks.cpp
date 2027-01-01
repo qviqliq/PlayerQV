@@ -3,7 +3,7 @@
 #include <cassert>
 int wmain(){
     using namespace updates;
-    assert(parseTag(L"https://github.com/qviqliq/PlayerQV/releases/tag/v0.4.0")==updates::current);
+    assert(parseTag(L"https://github.com/qviqliq/PlayerQV/releases/tag/v0.4.1")==updates::current);
     assert(parseTag(L"https://github.com/qviqliq/PlayerQV/releases/tag/v0.10.0")>updates::current);
     assert(parseTag(L"https://github.com/qviqliq/PlayerQV/releases/tag/0.3.99")<updates::current);
     assert(parseTag(L"https://example.org/qviqliq/PlayerQV/releases/tag/v5.0.0")==-1);

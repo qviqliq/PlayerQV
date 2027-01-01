@@ -13,6 +13,7 @@ try {
     if ($LASTEXITCODE) { throw 'ffmpeg' }
     $p=Start-Process ..\PlayerQVTest.exe -ArgumentList '--preview dual.mkv' -PassThru -WindowStyle Hidden
     if (!$p.WaitForExit(25000) -or $p.ExitCode) { throw 'player' }
+    if ((Get-Content window.txt) -ne '1 1 1') { throw 'Window frame, title drag or resize hit test failed' }
     $r=(Get-Content playback.txt) -split ' '
     if ($r[0] -ne '1' -or $r[1] -ne '1' -or [int]$r[2] -lt 5000 -or [int]$r[2] -gt 8500 -or $r[3] -ne '0' -or $r[4] -ne '1' -or $r[5] -ne '125' -or $r[6] -ne '111') { throw "Unexpected playback result $r" }
     $gestures=(Get-Content gestures.txt) -split ' '

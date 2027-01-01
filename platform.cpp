@@ -320,7 +320,12 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM wp,LPARAM lp){
     switch(m){
     case WM_CLOSE:actions.push_back(-1);return 0;
     case WM_ERASEBKGND:return 1;
-    case WM_NCCALCSIZE:if(wp)return 0;break;
+    // PlayerQV draws its own header. Both forms of WM_NCCALCSIZE use the full window.
+    case WM_NCCALCSIZE:return 0;
+    case WM_NCACTIVATE:return DefWindowProcW(h,m,wp,-1);
+    case WM_NCLBUTTONDBLCLK:
+        if(wp==HTCAPTION&&!full){ShowWindow(h,IsZoomed(h)?SW_RESTORE:SW_MAXIMIZE);return 0;}
+        break;
     case WM_GETMINMAXINFO:{
         auto mi=(MINMAXINFO*)lp;
         mi->ptMinTrackSize={LONG(ceil(850*scale)),LONG(ceil(590*scale))};
@@ -459,7 +464,8 @@ API qv_init(){
     int sw=wa.right-wa.left,sh=wa.bottom-wa.top;
     if(!preview)scale=min({GetDpiForSystem()/96.f,sw/900.f,sh/630.f});
     int w=preview?W:min(int(W*scale),sw-24),h=preview?H:min(int(H*scale),sh-24);
-    win=CreateWindowExW(WS_EX_ACCEPTFILES,L"PlayerQV",L"PlayerQV",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+    constexpr DWORD frame=WS_POPUP|WS_CLIPCHILDREN|WS_THICKFRAME|WS_SYSMENU|WS_MINIMIZEBOX|WS_MAXIMIZEBOX;
+    win=CreateWindowExW(WS_EX_APPWINDOW|WS_EX_ACCEPTFILES,L"PlayerQV",L"PlayerQV",frame,
         wa.left+(sw-w)/2,wa.top+(sh-h)/2,w,h,nullptr,nullptr,app,nullptr);
     if(!win)return -1;
     int dark=1;DwmSetWindowAttribute(win,20,&dark,sizeof(dark));
@@ -477,7 +483,17 @@ API qv_event(){
     if(preview&&!bench){
         static int step=0;
         switch(step++){
-        case 0:saveUI(L"home.png");return 15;
+        case 0:{
+            RECT outer{},client{};
+            GetWindowRect(win,&outer);GetClientRect(win,&client);
+            POINT topLeft{};ClientToScreen(win,&topLeft);
+            auto zone=[&](int x,int y){return SendMessageW(win,WM_NCHITTEST,0,MAKELPARAM(outer.left+x,outer.top+y));};
+            bool single=!(GetWindowLongPtrW(win,GWL_STYLE)&WS_CAPTION)&&
+                topLeft.x==outer.left&&topLeft.y==outer.top&&client.right==outer.right-outer.left&&client.bottom==outer.bottom-outer.top;
+            bool dragOK=zone(192,32)==HTCAPTION&&zone(W-27,26)==HTCLIENT;
+            bool edges=zone(0,0)==HTTOPLEFT&&zone(W-1,H-1)==HTBOTTOMRIGHT&&zone(0,H/2)==HTLEFT;
+            ofstream("window.txt")<<single<<" "<<dragOK<<" "<<edges;
+            saveUI(L"home.png");return 15;}
         case 1:saveUI(L"settings.png");return 52;
         case 2:saveUI(L"captions.png");return 55;
 
