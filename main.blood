@@ -39,6 +39,10 @@ fn next_rate(rate: i32) -> i32 {
     if rate >= 200 { return 50 }
     rate + 25
 }
+fn window_glyph(maximized: i32, fullscreen: i32) -> i32 {
+    if maximized != 0 || fullscreen != 0 { return 0xE923 }
+    0xE922
+}
 fn yes(n: i32) -> str {
     if n == 0 { return "Выкл" }
     "Вкл"
@@ -150,7 +154,7 @@ fn paint(s: State) needs { Win } {
         button(15, w - 214, 9, 0xE713, if s.panel > 1 { 1 } else { 0 })
     }
     button(16, w - 135, 9, 0xE921, 0)
-    button(17, w - 91, 9, 0xE922, 0)
+    button(17, w - 91, 9, window_glyph(Win.get(34), Win.get(11)), 0)
     button(18, w - 47, 9, 0xE8BB, 0)
     if loaded == 0 {
         let x = body / 2
@@ -343,6 +347,12 @@ test "end of queue, repeat and manual mode" {
     assert next_index(0, 2, 0, 0) == -1
     assert next_index(0, 0, 2, 1) == -1
     assert next_index(0, 2, 0, 1) == 1
+}
+test "maximize and restore icons follow the window state" {
+    assert window_glyph(0, 0) == 0xE922
+    assert window_glyph(1, 0) == 0xE923
+    assert window_glyph(0, 1) == 0xE923
+    assert window_glyph(1, 1) == 0xE923
 }
 test "bounded controls" {
     assert clamp(-5, 0, 100) == 0

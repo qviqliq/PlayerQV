@@ -6,7 +6,7 @@
 #pragma comment(lib,"winhttp.lib")
 
 namespace updates {
-constexpr int current=4001; // major * 1,000,000 + minor * 1,000 + patch
+constexpr int current=4002; // major * 1,000,000 + minor * 1,000 + patch
 constexpr UINT resultMessage=WM_APP+27;
 constexpr wchar_t releases[]=L"https://github.com/qviqliq/PlayerQV/releases/latest";
 static bool enabled=true,busy=false,interactive=false;

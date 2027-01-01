@@ -553,6 +553,7 @@ API qv_get(int k){
     case 27:return firstAdded;
     case 31:return updates::enabled;case 32:return updates::busy;
     case 33:return updates::latest>updates::current;
+    case 34:return IsZoomed(win)!=FALSE;
     case 30:return displayRate;case 28:return zoom;case 29:return tone.mode.load();
     }return 0;
 }
