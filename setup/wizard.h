@@ -64,16 +64,24 @@ static void scene(Graphics& g){
         fade.SetWrapMode(WrapModeTileFlipXY);g.FillRectangle(&fade,0,324,artWidth,ch-324);
     }
     text(g,L"PlayerQV",0,350,artWidth,53,34,white,true,true);
-    text(g,L"0.3.0    /    Windows x64",0,402,artWidth,26,14,pale,false,true);
+    text(g,L"0.4.0    /    Windows x64",0,402,artWidth,26,14,pale,false,true);
     const int x=326,w=417;
     text(g,busy?L"Установка PlayerQV":done?L"Всё готово":replacing?L"Обновление PlayerQV":L"Установка PlayerQV",x,28,w,48,29,white,true);
     if(!busy&&!done){
-        text(g,L"Для текущего пользователя  ·  70 МБ",x+1,80,w,28,15,pale);
+#ifdef QV_ONLINE
+        text(g,L"Загрузка с GitHub  ·  50 МБ  ·  Нужен интернет",x+1,80,w,28,15,pale);
+#else
+        text(g,L"Для текущего пользователя",x+1,80,w,28,15,pale);
+#endif
         text(g,L"Создать ярлыки",x+1,132,w,30,18,white,true);
         text(g,L"Папка установки",x+1,298,w,24,14,cyan,true);
         text(g,home.wstring(),x+1,322,w,42,14,pale);
     }else if(busy){
+#ifdef QV_ONLINE
+        text(g,percent<5?L"Подготовка файлов":percent<24?L"Кодеки LAV Filters":percent<29?L"Субтитры xy-VSFilter":percent<73?L"Экспорт GIF · FFmpeg":L"Проверка и установка",x,82,w,34,16,pale);
+#else
         text(g,L"Проверяем и распаковываем компоненты",x,82,w,34,16,pale);
+#endif
         text(g,to_wstring(percent)+L"%",x,172,w,70,42,white,true);
         rect(g,x,258,w,7,Color(255,45,55,82),4);
         rect(g,x,258,percent*w/100,7,cyan,4);

@@ -24,7 +24,7 @@ using namespace Microsoft::WRL;
 using namespace std;
 using namespace Gdiplus;
 namespace fs=std::filesystem;
-static const wchar_t* names[]={
+static const wchar_t* embedded[]={
 #include "names.h"
 L"Uninstall.exe"};
 static const wchar_t* title=L"PlayerQV";
@@ -70,7 +70,7 @@ static bool managed(){
     return wstring(tag)==signature;
 }
 static void checkFolders(){
-    for(auto d:{home,home/L"codecs",home/L"licenses"})need(!isLinkDir(d),L"Папка программы перенаправлена. Выбери обычную папку для PlayerQV.");
+    for(auto d:{home,home/L"codecs",home/L"licenses",home/L"wallpapers"})need(!isLinkDir(d),L"Папка программы перенаправлена. Выбери обычную папку для PlayerQV.");
 }
 static bool ownsLink(const fs::path& lnk){
     ComPtr<IShellLinkW> l;ComPtr<IPersistFile> f;
@@ -117,6 +117,16 @@ static wstring errorText(){
     catch(const fs::filesystem_error& e){return L"Ошибка файловой системы. Проверь свободное место и доступ к папке.\n"+e.path1().wstring();}
     catch(...){return L"Не удалось завершить операцию. Повтори попытку.";}
 }
+#ifdef QV_ONLINE
+#include "online.h"
+#endif
+static const vector<fs::path> names=[](){
+    vector<fs::path> all(begin(embedded),end(embedded));
+#ifdef QV_ONLINE
+    for(auto& p:packages())for(auto& f:p.files)all.push_back(installedName(f));
+#endif
+    return all;
+}();
 #ifdef REMOVE_APP
 static bool unlinkRunningFile(){
     HANDLE h=CreateFileW(self.c_str(),DELETE,FILE_SHARE_DELETE|FILE_SHARE_READ|FILE_SHARE_WRITE,
@@ -134,9 +144,9 @@ static int runRemoval(){
     if(MessageBoxW(nullptr,L"Удалить PlayerQV и его ярлыки?\n\nНастройки, медиафайлы и плейлисты сохранятся.",L"Удаление PlayerQV",MB_OKCANCEL|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDOK)return 0;
 #endif
     checkIdle();
-    for(auto rel:names)if(wstring(rel)!=L"Uninstall.exe")deleteOwned(home/rel);
+    for(auto rel:names)if(rel!=L"Uninstall.exe")deleteOwned(home/rel);
     for(auto& p:links)if(ownsLink(p))deleteOwned(p);
-    RemoveDirectoryW((home/L"licenses").c_str());RemoveDirectoryW((home/L"codecs").c_str());
+    RemoveDirectoryW((home/L"wallpapers").c_str());RemoveDirectoryW((home/L"licenses").c_str());RemoveDirectoryW((home/L"codecs").c_str());
     if(!unlinkRunningFile()){
     // Some OS versions require moving an active executable to the temporary directory.
     auto tmp=fs::temp_directory_path();wchar_t tempName[MAX_PATH]{};
@@ -161,7 +171,7 @@ struct Item {int id;size_t size;const char* hash;};
 static const Item items[]={
 #include "files.h"
 };
-static_assert(size(items)==size(names));
+static_assert(size(items)==size(embedded));
 static HWND win;
 static void progress(int n){if(win)PostMessageW(win,WM_APP+1,n,0);}
 static pair<const BYTE*,DWORD> asset(int id){
@@ -204,8 +214,11 @@ static void registerApp(){
     auto set=[](const wchar_t* field,const wstring& v){return RegSetKeyValueW(HKEY_CURRENT_USER,key,field,REG_SZ,v.c_str(),DWORD(2*(v.size()+1)))==ERROR_SUCCESS;};
     auto num=[](const wchar_t* field,DWORD v){return RegSetKeyValueW(HKEY_CURRENT_USER,key,field,REG_DWORD,&v,sizeof(v))==ERROR_SUCCESS;};
     DWORD kb=0;for(auto i:items)kb+=DWORD((i.size+1023)/1024);
+#ifdef QV_ONLINE
+    kb+=onlineKB;
+#endif
     registered=set(L"InstallLocation",home.wstring())&&set(L"UninstallString",quoted(home/L"Uninstall.exe"))&&
-        set(L"DisplayVersion",L"0.3.0")&&set(L"DisplayIcon",quoted(home/L"PlayerQV.exe")+L",0")&&
+        set(L"DisplayVersion",L"0.4.0")&&set(L"DisplayIcon",quoted(home/L"PlayerQV.exe")+L",0")&&
         num(L"NoModify",1)&&num(L"NoRepair",1)&&num(L"EstimatedSize",kb)&&set(L"DisplayName",title);
 }
 struct Replacement {fs::path dst,old;bool replaced=false,written=false;};
@@ -223,7 +236,9 @@ static void install(){
     auto cleanup=[&](){
         for(auto& t:tempLinks)if(!t.empty())DeleteFileW(t.c_str());
         for(auto& e:changes)if(!e.old.empty()&&(!e.replaced||e.written))DeleteFileW(e.old.c_str());
-        for(int i=0;i<int(size(items));++i)DeleteFileW((stage/to_wstring(i)).c_str());
+        std::error_code ignored;
+        fs::remove_all(stage/L"downloads",ignored);
+        for(int i=0;i<int(size(names));++i)DeleteFileW((stage/to_wstring(i)).c_str());
         DeleteFileW((stage/infoFile).c_str());RemoveDirectoryW(stage.c_str());
     };
     bool hadKey=regString(key,L"InstallLocation")==home.wstring();
@@ -238,10 +253,19 @@ static void install(){
     };
     try{
         for(int i=0;i<int(size(items));++i){
-            extract(items[i],stage/to_wstring(i));progress(3+int((i+1)*77/size(items)));
+            extract(items[i],stage/to_wstring(i));
+#ifdef QV_ONLINE
+            progress(1+int((i+1)*3/size(items)));
+#else
+            progress(3+int((i+1)*77/size(items)));
+#endif
         }
+#ifdef QV_ONLINE
+        fetchComponents(stage,size(items));progress(80);
+#endif
+        fs::create_directories(home/L"wallpapers");
         fs::create_directories(home/L"codecs");fs::create_directories(home/L"licenses");
-        for(int i=0;i<int(size(items));++i)swapFile(home/names[i],stage/to_wstring(i),stage/(L"old"+to_wstring(i)));
+        for(int i=0;i<int(size(names));++i)swapFile(home/names[i],stage/to_wstring(i),stage/(L"old"+to_wstring(i)));
         progress(85);
         auto ini=stage/infoFile;
         need(WritePrivateProfileStringW(title,L"Owner",signature,ini.c_str()),L"Не удалось записать параметры установки.");
@@ -266,7 +290,7 @@ static void install(){
             i->written=false;
         }
         if(!hadKey&&regString(key,L"InstallLocation")==home.wstring())RegDeleteKeyW(HKEY_CURRENT_USER,key);
-        if(!upgrade){RemoveDirectoryW((home/L"codecs").c_str());RemoveDirectoryW((home/L"licenses").c_str());RemoveDirectoryW(home.c_str());}
+        if(!upgrade){RemoveDirectoryW((home/L"codecs").c_str());RemoveDirectoryW((home/L"wallpapers").c_str());RemoveDirectoryW((home/L"licenses").c_str());RemoveDirectoryW(home.c_str());}
         cleanup();throw;
     }
 }

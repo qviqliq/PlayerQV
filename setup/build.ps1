@@ -1,19 +1,27 @@
-param([Parameter(Mandatory=$true)][string]$Payload,[Parameter(Mandatory=$true)][string]$BuildDir,[switch]$Test,[switch]$Reuse)
+param([Parameter(Mandatory=$true)][string]$Payload,[Parameter(Mandatory=$true)][string]$BuildDir,[switch]$Test,[switch]$Reuse,[switch]$Online)
 $ErrorActionPreference='Stop'
 $Payload=(Resolve-Path $Payload).Path
 $BuildDir=(New-Item -Type Directory -Path $BuildDir -Force).FullName
 if(!(Get-Command cl.exe -ErrorAction SilentlyContinue)){throw 'Use the Visual Studio x64 Native Tools shell'}
 $src=$PSScriptRoot
 $files=@('PlayerQV.exe','PlayerQV.ico','vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll','README.md')
+if($Online){
+    $files+='NOTICE.txt'
+}else{
 foreach($dir in 'codecs','licenses'){
     $files+=@(Get-ChildItem "$Payload\$dir" -File | Sort-Object Name | ForEach-Object { "$dir\$($_.Name)" })
 }
 if($files.Count -ne 25){throw 'Expected 25 payload files'}
+}
+if(Test-Path "$Payload\wallpapers"){
+    $files+=@(Get-ChildItem "$Payload\wallpapers" -File -Filter '*.jpg' | Where-Object Name -Match '^\d\d\.jpg$' | Sort-Object Name | ForEach-Object {"wallpapers\$($_.Name)"})
+}
 Set-Location $BuildDir
 Copy-Item "$Payload\PlayerQV.ico" app.ico -Force
 Copy-Item "$src\..\portal.jpg" portal.jpg -Force
 Copy-Item "$src\install.rc" . -Force
 $opts=@('/nologo','/O1','/EHsc','/std:c++17','/utf-8','/MT','/W3',"/I$BuildDir")
+if($Online){$opts+='/DQV_ONLINE'}
 if($Test){$opts+='/DQV_TEST'}
 $libs=@('user32.lib','advapi32.lib','gdi32.lib','gdiplus.lib','shell32.lib','ole32.lib','uuid.lib','comctl32.lib','dwmapi.lib','cabinet.lib','bcrypt.lib','uxtheme.lib')
 $names=$files | ForEach-Object {'L"'+$_.Replace('\','\\')+'",'}
