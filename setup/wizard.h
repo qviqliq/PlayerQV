@@ -66,7 +66,7 @@ static void scene(Graphics& g){
         fade.SetWrapMode(WrapModeTileFlipXY);g.FillRectangle(&fade,0,324,artWidth,ch-324);
     }
     text(g,L"PlayerQV",0,350,artWidth,53,34,white,true,true);
-    text(g,L"0.4.1    /    Windows x64",0,402,artWidth,26,14,pale,false,true);
+    text(g,L"0.4.2    /    Windows x64",0,402,artWidth,26,14,pale,false,true);
     const int x=326,w=417;
     text(g,busy?L"Установка PlayerQV":done?L"Всё готово":replacing?L"Обновление PlayerQV":L"Установка PlayerQV",x,28,w,48,29,white,true);
     if(!busy&&!done){
